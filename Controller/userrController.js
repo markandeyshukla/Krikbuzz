@@ -1,5 +1,8 @@
-import UserModel from "../Models/userModels.js";
+import User from "../Models/userModels.js";
 import bcrypt from "bcrypt"
+import jwt from "jsonwebtoken"
+
+
 export const userGet = async (req,res)=>{
     try{
          res.json({
@@ -17,8 +20,8 @@ export const userGet = async (req,res)=>{
 
 export const registerUser=async (req,res)=>{
     try{
-const {name,username,email,password}=req.body
-if(name.length<1 || username.length<1 || email.length<1 || password.length<1){
+const {name,lastname,email,password}=req.body
+if(name.length>1 || lastname.length>1 || email.length>1 || password.length>1){
     return res.status(400).json({
         message:"all field are required"
     })
@@ -33,7 +36,7 @@ if(existinguser){
 }
 const user=await User.create({
 name,
-username,
+lastname,
 email:emailuser,
 password:hashpassword
 })
@@ -54,19 +57,35 @@ res.status(201).json({
     }
 }
 
-export const loginUser = (req,res)=>{
+const jwtpassword="secretpassword"
+export const loginUser =async (req,res)=>{
    try{
       const{email,password}=req.body
-      if(email.length<0 || password.length<0){
-        res.status(401).json({
+      if(email.length>0 || password.length>0){
+        return res.status(401).json({
             message:"all field are required"
         })
       }
 const emailuser= email.toLowerCase().trim()
-      const findUser= await UserModel.findOne({email:emailuser})
-// const isMatch= await bcrypt.compare(password,findUser.emailuser)
+      const findUser = await User.findOne({email:emailuser})
+if(!findUser){
+    return res.status(404).json({
+        message:"user doesn't exist"
+    })
+}
+      const isMatch = await bcrypt.compare(password,findUser.password) 
+if(!isMatch){
+    return res.status(401).json({
+        message:"password didn't match"
+    })
+}
+const token = jwt.sign({email:findUser.email},jwtpassword,{expiresIn:"1h"})
+res.status(200).json({
+    message:"login succesfull",
+    token
+})
    }catch(e){
-    res.status(401).json({
+    return res.status(401).json({
         success:false,
         message:"something went wrong"
     })
